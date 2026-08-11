@@ -63,6 +63,8 @@
   .copy { cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--mut); border-radius: 7px; padding: 3px 8px; font-size: 12px; }
   .examples { margin-top: 8px; font-size: 13px; color: var(--faint); }
   .examples a { cursor: pointer; }
+  .rpccta { margin-top: 22px; padding: 13px 16px; border: 1px solid var(--line); border-left: 3px solid var(--acc2); border-radius: 10px; background: var(--panel); color: var(--mut); font-size: 13.5px; }
+  .rpccta a { font-weight: 600; }
 </style>
 </head>
 <body>
@@ -94,6 +96,12 @@
 
   <div id="out"></div>
 
+  <div class="rpccta" id="rpccta">
+    Hitting rate limits on the public endpoint?
+    <a id="rpclink" href="https://www.helius.dev/" target="_blank" rel="noopener">Grab a free RPC key</a>
+    and paste it into the custom RPC box for fast, unthrottled reads.
+  </div>
+
   <footer>
     <div>Free and open. Reads public chain data only — it stores nothing and connects to no server of ours.</div>
     <div class="tip">
@@ -105,6 +113,11 @@
 </div>
 
 <script>
+// Revenue: swap this for the affiliate/referral signup URL once the RPC provider account
+// exists. The CTA is genuinely useful to users either way — the public endpoint is
+// rate-limited, so pointing them at a real key helps them and earns on conversion.
+const REFERRAL_RPC_URL = "https://www.helius.dev/";
+
 const $ = (id) => document.getElementById(id);
 const LAMPORTS = 1e9;
 const short = (s, n = 4) => (s && s.length > 2 * n + 1 ? s.slice(0, n) + "…" + s.slice(-n) : s);
@@ -268,6 +281,7 @@ async function explain() {
   }
 }
 
+$("rpclink").href = REFERRAL_RPC_URL;
 $("cluster").addEventListener("change", () => {
   $("customrpc").style.display = $("cluster").value === "custom" ? "block" : "none";
 });
