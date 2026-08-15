@@ -121,6 +121,8 @@ const REFERRAL_RPC_URL = "https://chainstack.referral-factory.com/uyqQvEMN";
 const $ = (id) => document.getElementById(id);
 const LAMPORTS = 1e9;
 const short = (s, n = 4) => (s && s.length > 2 * n + 1 ? s.slice(0, n) + "…" + s.slice(-n) : s);
+// Escape anything that came from the chain / RPC / an error before it goes into innerHTML.
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 async function rpc(url, method, params) {
   const res = await fetch(url, {
@@ -146,7 +148,7 @@ const PROGRAMS = {
   "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": "Raydium AMM",
   "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s": "Metaplex Token Metadata",
 };
-const progName = (id) => PROGRAMS[id] || short(id, 5);
+const progName = (id) => esc(PROGRAMS[id] || short(id, 5));
 
 function balanceDeltas(tx) {
   const keys = tx.transaction.message.accountKeys.map((k) => (typeof k === "string" ? k : k.pubkey));
@@ -211,22 +213,22 @@ function render(sig, tx, cluster) {
   lines.push(ok ? "This transaction <strong>succeeded</strong>." : "This transaction <strong>failed</strong> — no balances changed as intended.");
   if (progs.length) lines.push("It touched " + progs.map(progName).map((n) => `<strong>${n}</strong>`).join(", ") + ".");
   const paid = deltas.find((d) => d.delta < 0);
-  if (paid) lines.push(`The largest outflow was <strong>${Math.abs(paid.delta).toFixed(6)} SOL</strong> from <span class="mono">${short(paid.acct)}</span>.`);
+  if (paid) lines.push(`The largest outflow was <strong>${Math.abs(paid.delta).toFixed(6)} SOL</strong> from <span class="mono">${esc(short(paid.acct))}</span>.`);
   if (tokens.length) lines.push(`${tokens.length} token balance${tokens.length > 1 ? "s" : ""} changed.`);
 
   let html = `<div class="card"><h2>Summary</h2><div class="body">
     ${kv("Status", ok ? '<span class="pill ok">Success</span>' : `<span class="pill fail">Failed</span>`)}
-    ${kv("When", when)}
-    ${kv("Slot", tx.slot?.toLocaleString?.() || tx.slot || "—")}
+    ${kv("When", esc(when))}
+    ${kv("Slot", esc(tx.slot?.toLocaleString?.() || tx.slot || "—"))}
     ${kv("Network fee", fee.toFixed(9) + " SOL")}
     ${kv("Programs", progs.map(progName).join(", ") || "—")}
     ${kv("In plain English", '<ul class="plain">' + lines.map((l) => `<li>${l}</li>`).join("") + "</ul>")}
-    ${kv("", `<a href="${explorer}" target="_blank" rel="noopener">Open in Solscan ↗</a>`)}
+    ${kv("", `<a href="${esc(explorer)}" target="_blank" rel="noopener">Open in Solscan ↗</a>`)}
   </div></div>`;
 
   if (deltas.length) {
     html += `<div class="card"><h2>SOL balance changes</h2><div class="body">` +
-      deltas.map((d) => kv(`<span class="mono">${short(d.acct)}</span>`,
+      deltas.map((d) => kv(`<span class="mono">${esc(short(d.acct))}</span>`,
         `<span class="delta ${d.delta > 0 ? "pos" : "neg"}">${d.delta > 0 ? "+" : ""}${d.delta.toFixed(6)} SOL</span>`)).join("") +
       `</div></div>`;
   }
@@ -234,18 +236,18 @@ function render(sig, tx, cluster) {
   if (tokens.length) {
     html += `<div class="card"><h2>Token balance changes</h2><div class="body">` +
       tokens.map((t) => kv(
-        `<span class="mono">${short(t.owner || "?")}</span><br><span style="color:var(--faint);font-size:12px">${short(t.mint, 5)}</span>`,
+        `<span class="mono">${esc(short(t.owner || "?"))}</span><br><span style="color:var(--faint);font-size:12px">${esc(short(t.mint, 5))}</span>`,
         `<span class="delta ${t.delta > 0 ? "pos" : "neg"}">${t.delta > 0 ? "+" : ""}${t.delta.toLocaleString(undefined, { maximumFractionDigits: 9 })}</span>`)).join("") +
       `</div></div>`;
   }
 
   if (!ok) {
-    html += `<div class="card"><h2>Failure reason</h2><div class="body"><div class="mono">${JSON.stringify(tx.meta.err)}</div></div></div>`;
+    html += `<div class="card"><h2>Failure reason</h2><div class="body"><div class="mono">${esc(JSON.stringify(tx.meta.err))}</div></div></div>`;
   }
 
   const logs = tx.meta.logMessages || [];
   if (logs.length) {
-    html += `<div class="card"><h2>Program logs</h2><div class="body"><div class="logs">${logs.map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;")).join("\n")}</div></div></div>`;
+    html += `<div class="card"><h2>Program logs</h2><div class="body"><div class="logs">${logs.map(esc).join("\n")}</div></div></div>`;
   }
 
   $("out").innerHTML = html;
@@ -275,7 +277,7 @@ async function explain() {
     }
     render(sig, tx, cluster);
   } catch (e) {
-    $("out").innerHTML = `<div class="msg err">${e.message}</div>`;
+    $("out").innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`;
   } finally {
     $("go").disabled = false;
   }
@@ -300,7 +302,7 @@ $("ex1").addEventListener("click", async () => {
     const sigs = await rpc(activeCluster(), "getSignaturesForAddress", ["So11111111111111111111111111111111111111112", { limit: 1 }]);
     if (sigs && sigs[0]) { $("sig").value = sigs[0].signature; explain(); }
     else $("out").innerHTML = `<div class="msg err">Couldn't fetch an example right now.</div>`;
-  } catch (e) { $("out").innerHTML = `<div class="msg err">${e.message}</div>`; }
+  } catch (e) { $("out").innerHTML = `<div class="msg err">${esc(e.message || e)}</div>`; }
 });
 </script>
 </body>
