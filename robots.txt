@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://arijon13.github.io/txplain/sitemap.xml
